@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback } from "react";
 import { Flame, Trophy, Target, Star, RefreshCw } from "lucide-react";
 
 import AppShell from "../components/layout/AppShell";
@@ -6,30 +6,14 @@ import StatCard from "../components/ui/StatCard";
 import XpChart from "../components/progress/XpChart";
 import { getProgressHistory } from "../services/api";
 import { getDatabaseUserId } from "../services/auth";
+import { usePageRequest } from "../hooks/usePageRequest";
 
 export default function ProgressPage() {
   const userId = getDatabaseUserId();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  async function loadProgress() {
-    try {
-      setError("");
-      setLoading(true);
-
-      const result = await getProgressHistory(userId, 7);
-      setData(result);
-    } catch (err) {
-      setError(err.message || "Could not load your progress.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    loadProgress();
+  const loadProgress = useCallback(async (options) => {
+    return getProgressHistory(userId, 7, options);
   }, [userId]);
+  const { data, loading, error, reload } = usePageRequest(loadProgress);
 
   const history = data?.history ?? [];
   const completed = data?.challengesCompleted ?? 0;
@@ -43,7 +27,7 @@ export default function ProgressPage() {
 
   return (
     <AppShell>
-      <main className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+      <div className="space-y-6 py-4 sm:py-6">
         <header className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-medium text-emerald-700">
@@ -59,7 +43,8 @@ export default function ProgressPage() {
 
           <button
             type="button"
-            onClick={loadProgress}
+            onClick={reload}
+            disabled={loading}
             aria-label="Refresh progress"
             className="rounded-xl border border-stone-200 p-3 text-stone-700 hover:bg-stone-50"
           >
@@ -74,7 +59,8 @@ export default function ProgressPage() {
           >
             {error}
             <button
-              onClick={loadProgress}
+              type="button"
+              onClick={reload}
               className="ml-2 font-semibold underline"
             >
               Retry
@@ -83,7 +69,7 @@ export default function ProgressPage() {
         )}
 
         {loading ? (
-          <div className="rounded-2xl bg-white p-8 text-center text-stone-500 shadow-sm">
+          <div role="status" className="rounded-2xl bg-white p-8 text-center text-stone-500 shadow-sm">
             Loading your progress…
           </div>
         ) : (
@@ -125,7 +111,7 @@ export default function ProgressPage() {
                 {history.map((item) => (
                   <div
                     key={item.date}
-                    className="flex items-center justify-between py-3"
+                    className="flex items-center justify-between gap-3 py-3"
                   >
                     <div>
                       <p className="font-medium text-stone-800">
@@ -149,7 +135,7 @@ export default function ProgressPage() {
             </section>
           </>
         )}
-      </main>
+      </div>
     </AppShell>
   );
 }

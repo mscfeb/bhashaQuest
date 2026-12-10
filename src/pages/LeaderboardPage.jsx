@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Crown, Medal, Trophy, RefreshCw } from "lucide-react";
 
 import AppShell from "../components/layout/AppShell";
 import { getLeaderboard } from "../services/api";
 import { getDatabaseUserId } from "../services/auth";
+import { usePageRequest } from "../hooks/usePageRequest";
 
 function RankIcon({ rank }) {
   if (rank === 1) return <Crown size={20} className="text-amber-500" />;
@@ -15,34 +16,17 @@ function RankIcon({ rank }) {
 export default function LeaderboardPage() {
   const userId = getDatabaseUserId();
   const [period, setPeriod] = useState("weekly");
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  async function loadLeaderboard(selectedPeriod = period) {
-    try {
-      setLoading(true);
-      setError("");
-
-      const result = await getLeaderboard(userId, selectedPeriod);
-      setData(result);
-    } catch (err) {
-      setError(err.message || "Could not load the leaderboard.");
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  useEffect(() => {
-    loadLeaderboard(period);
+  const loadLeaderboard = useCallback(async (options) => {
+    return getLeaderboard(userId, period, options);
   }, [period, userId]);
+  const { data, loading, error, reload } = usePageRequest(loadLeaderboard);
 
   const leaders = data?.leaders ?? [];
   const currentUser = data?.currentUser;
 
   return (
     <AppShell>
-      <main className="mx-auto w-full max-w-4xl space-y-6 px-4 py-6 sm:px-6">
+      <div className="mx-auto w-full max-w-4xl space-y-6 py-4 sm:py-6">
         <header className="flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-medium text-emerald-700">
@@ -58,7 +42,8 @@ export default function LeaderboardPage() {
 
           <button
             type="button"
-            onClick={() => loadLeaderboard(period)}
+            onClick={reload}
+            disabled={loading}
             aria-label="Refresh leaderboard"
             className="rounded-xl border border-stone-200 p-3 hover:bg-stone-50"
           >
@@ -75,6 +60,7 @@ export default function LeaderboardPage() {
               key={option.value}
               type="button"
               onClick={() => setPeriod(option.value)}
+              aria-pressed={period === option.value}
               className={`flex-1 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${
                 period === option.value
                   ? "bg-white text-emerald-800 shadow-sm"
@@ -121,7 +107,8 @@ export default function LeaderboardPage() {
           >
             {error}
             <button
-              onClick={() => loadLeaderboard(period)}
+              type="button"
+              onClick={reload}
               className="ml-2 font-semibold underline"
             >
               Retry
@@ -138,7 +125,7 @@ export default function LeaderboardPage() {
           </div>
 
           {loading ? (
-            <p className="p-8 text-center text-stone-500">
+            <p role="status" className="p-8 text-center text-stone-500">
               Loading rankings…
             </p>
           ) : leaders.length === 0 ? (
@@ -154,7 +141,7 @@ export default function LeaderboardPage() {
                 return (
                   <div
                     key={player.userId}
-                    className={`flex items-center gap-3 px-5 py-4 ${
+                    className={`flex items-center gap-2 px-3 py-4 sm:gap-3 sm:px-5 ${
                       isCurrentUser ? "bg-emerald-50" : ""
                     }`}
                   >
@@ -163,7 +150,7 @@ export default function LeaderboardPage() {
                     </div>
 
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-stone-900">
+                      <p className="font-semibold text-stone-900">
                         {player.username}
                         {isCurrentUser && (
                           <span className="ml-2 text-xs font-semibold text-emerald-700">
@@ -176,7 +163,7 @@ export default function LeaderboardPage() {
                       </p>
                     </div>
 
-                    <p className="shrink-0 font-bold text-amber-700">
+                    <p className="max-w-1/3 text-right font-bold text-amber-700">
                       {player.totalXp} XP
                     </p>
                   </div>
@@ -185,7 +172,7 @@ export default function LeaderboardPage() {
             </div>
           )}
         </section>
-      </main>
+      </div>
     </AppShell>
   );
 }

@@ -3,7 +3,7 @@ export default function XpChart({ history = [] }) {
 
   return (
     <section className="rounded-2xl border border-stone-200 bg-white p-5 shadow-sm">
-      <div className="mb-5 flex items-center justify-between">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-semibold text-stone-900">XP earned</h2>
           <p className="text-sm text-stone-500">Your daily learning activity</p>
@@ -19,7 +19,7 @@ export default function XpChart({ history = [] }) {
         </p>
       ) : (
         <div
-          className="grid min-h-48 items-end gap-2"
+          className="grid min-h-48 items-end gap-1 sm:gap-2"
           style={{
             gridTemplateColumns: `repeat(${history.length}, minmax(0, 1fr))`,
           }}
@@ -30,7 +30,7 @@ export default function XpChart({ history = [] }) {
             return (
               <div
                 key={item.date}
-                className="flex h-full flex-col items-center justify-end gap-2"
+                className="flex h-full min-w-0 flex-col items-center justify-end gap-2 text-center"
                 title={`${item.date}: ${item.xp} XP`}
               >
                 <span className="text-xs font-medium text-stone-600">
