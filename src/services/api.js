@@ -1,6 +1,4 @@
-const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000"
-).replace(/\/$/, "");
+import { getApiBaseUrl } from "../config/env";
 
 // In-memory request deduplication/cache avoids duplicate GETs across pages.
 // Cache lives for this browser tab and is invalidated after a submission.
@@ -9,16 +7,10 @@ const inFlight = new Map();
 const DEFAULT_TTL_MS = 60_000;
 
 async function request(path, options = {}) {
-  const token = "";
+  const url = `${getApiBaseUrl()}${path}`;
   let response;
   try {
-    response = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
-      headers: {
-        ...options.headers,
-        Authorization: `Bearer ${token}`,
-      },
-    });
+    response = await fetch(url, options);
   } catch {
     throw new Error("Cannot connect to FastAPI. Check the backend URL and that the server is running.");
   }
@@ -43,6 +35,7 @@ async function request(path, options = {}) {
 }
 
 function cachedGet(path, ttl = DEFAULT_TTL_MS, { force = false } = {}) {
+  if (force) cache.delete(path);
   const cached = cache.get(path);
   if (!force && cached && cached.expiresAt > Date.now()) {
     return Promise.resolve(cached.data);
@@ -69,10 +62,19 @@ export function invalidateApiCache() {
   inFlight.clear();
 }
 
+/** @param {string} credential */
+export function signInWithGoogle(credential) {
+  return request("/api/auth/google", {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ credential }),
+  });
+}
+
 export function getTodayChallenge(language = "en", { force = false } = {}) {
   const params = new URLSearchParams({ language });
   const path = `/api/challenges/today?${params}`;
-  if (force) cache.delete(path);
   return cachedGet(path, DEFAULT_TTL_MS, { force });
 }
 
@@ -80,7 +82,6 @@ export function getTodayProgress(userId, { force = false } = {}) {
   if (!userId) throw new Error("A user ID is required to load progress.");
   const params = new URLSearchParams({ user_id: userId });
   const path = `/api/progress/today?${params}`;
-  if (force) cache.delete(path);
   return cachedGet(path, 15_000, { force });
 }
 
@@ -106,23 +107,6 @@ export async function submitAudio({ challengeId, language, userId, audio }) {
   return result;
 }
 
-// Add these functions to src/services/api.js.
-// Reuse the API_BASE_URL constant already declared in this file.
-
-async function getJson(url, { force = false } = {}) {
-  const response = await fetch(url, {
-    headers: { Accept: "application/json" },
-    cache: force ? "no-store" : "default",
-  });
-
-  if (!response.ok) {
-    const body = await response.json().catch(() => ({}));
-    throw new Error(body.detail || "Unable to load data.");
-  }
-
-  return response.json();
-}
-
 export function getLeaderboard(
   userId,
   period = "weekly",
@@ -138,10 +122,7 @@ export function getLeaderboard(
     limit: "10",
   });
 
-  return getJson(
-    `${API_BASE_URL}/api/leaderboard?${params.toString()}`,
-    { force },
-  );
+  return cachedGet(`/api/leaderboard?${params}`, 15_000, { force });
 }
 
 export function getProgressHistory(
@@ -158,7 +139,5 @@ export function getProgressHistory(
     days: String(days),
   });
 
-  const url = `${API_BASE_URL}/api/progress/history?${params}`;
-
-  return getJson(url, { force });
+  return cachedGet(`/api/progress/history?${params}`, 15_000, { force });
 }

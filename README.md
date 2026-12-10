@@ -1,16 +1,13 @@
-# React + Vite
+# Bhasha Quest frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React/Vite client for daily multilingual speaking challenges. The FastAPI backend lives in `../backend`.
 
-Currently, two official plugins are available:
+## Development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Copy [.env.example](.env.example) to `.env.development.local` for local overrides. Set `VITE_API_BASE_URL` to the local API and `VITE_GOOGLE_CLIENT_ID` to a Google OAuth web client ID authorized for your local frontend origin. Vite still reads the existing root `.env` as a development fallback. Run `npm run dev` and restart it after env changes.
 
-## React Compiler
+## Production
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Set `VITE_API_BASE_URL` and `VITE_GOOGLE_CLIENT_ID` in the Vercel environment being deployed. For a local production build, create `config/production/`, copy the example there as `.env.production.local`, and set the production values. Production builds read that directory and injected variables. The API URL should be the deployed HTTPS origin. Authorize the deployed frontend origin in Google OAuth and the backend CORS settings.
 
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Run `npm run build` to compile and `npm run preview` to inspect the build. Rebuild after env changes. Vite exposes all `VITE_*` values to the browser.

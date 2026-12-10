@@ -21,9 +21,8 @@ import {
 import AppShell from "../components/layout/AppShell";
 import Button from "../components/ui/Button";
 import WordCard from "../components/challenge/WordCard";
-import LanguageSelect, {
-  languages,
-} from "../components/challenge/LanguageSelect";
+import LanguageSelect from "../components/challenge/LanguageSelect";
+import { languages } from "../data/languages";
 
 import {
   getTodayChallenge,
@@ -68,6 +67,7 @@ export default function ChallengePage() {
   const [challengeError, setChallengeError] = useState("");
   const [progressError, setProgressError] = useState("");
   const [recording, setRecording] = useState(false);
+  const [requestingMic, setRequestingMic] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [recordingError, setRecordingError] = useState("");
   const [speechError, setSpeechError] = useState("");
@@ -80,6 +80,8 @@ export default function ChallengePage() {
   const timerRef = useRef(null);
   const aliveRef = useRef(true);
   const sessionRef = useRef(0);
+  const speechRequestRef = useRef(0);
+  const utteranceRef = useRef(null);
 
   const userId = getDatabaseUserId();
 
@@ -100,6 +102,7 @@ export default function ChallengePage() {
     !loadingProgress &&
     !challengeError &&
     Boolean(challengeId) &&
+    !requestingMic &&
     !submitting &&
     !completed &&
     attemptsRemaining > 0;
@@ -107,7 +110,6 @@ export default function ChallengePage() {
   // Load the selected language's challenge.
   useEffect(() => {
     let cancelled = false;
-    setSpeechError(()=>"");
 
     async function loadChallenge() {
       const cachedChallenge =
@@ -200,6 +202,8 @@ export default function ChallengePage() {
     return () => {
       aliveRef.current = false;
       sessionRef.current += 1;
+      speechRequestRef.current += 1;
+      if (utteranceRef.current) window.speechSynthesis?.cancel();
 
       if (timerRef.current) {
         clearInterval(timerRef.current);
@@ -310,6 +314,7 @@ export default function ChallengePage() {
     }
 
     let stream;
+    setRequestingMic(true);
 
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -436,27 +441,24 @@ export default function ChallengePage() {
       recorder.start();
       setRecording(true);
 
+      const startedAt = performance.now();
       timerRef.current = setInterval(() => {
-        setSeconds((current) => {
-          if (current + 1 >= 60) {
-            if (recorder.state === "recording") {
-              recorder.stop();
-            }
-            return 60;
-          }
-
-          return current + 1;
-        });
+        const elapsed = Math.min(60, Math.floor((performance.now() - startedAt) / 1000));
+        setSeconds(elapsed);
+        if (elapsed === 60 && recorder.state === "recording") recorder.stop();
       }, 1000);
     } catch (error) {
       stream?.getTracks().forEach((track) => track.stop());
       stopStream();
+      if (!aliveRef.current) return;
 
       setRecordingError(
         error.name === "NotAllowedError"
           ? "Microphone permission was denied. Allow access in your browser settings."
           : error.message || "Could not start recording."
       );
+    } finally {
+      if (aliveRef.current) setRequestingMic(false);
     }
   }
 
@@ -467,11 +469,14 @@ export default function ChallengePage() {
   }
 
   function changeLanguage(nextLanguage) {
-    if (recording || submitting || nextLanguage === language) {
+    if (requestingMic || recording || submitting || nextLanguage === language) {
       return;
     }
 
     setLanguage(nextLanguage);
+    speechRequestRef.current += 1;
+    if (utteranceRef.current) window.speechSynthesis?.cancel();
+    setSpeechError("");
 
     const cachedChallenge =
       location.state?.language === nextLanguage
@@ -479,6 +484,7 @@ export default function ChallengePage() {
         : null;
 
     setChallenge(cachedChallenge ?? null);
+    setLoading(!cachedChallenge);
     setChallengeError("");
 
     navigate(`/challenge?language=${nextLanguage}`, {
@@ -493,9 +499,10 @@ export default function ChallengePage() {
   }
 
   async function playWordAudio(selected) {
+    const requestId = ++speechRequestRef.current;
     setSpeechError("");
 
-    if (!("speechSynthesis" in window)) {
+    if (!window.speechSynthesis || typeof window.SpeechSynthesisUtterance !== "function") {
       setSpeechError("Speech playback is not supported by this browser.");
       return;
     }
@@ -517,6 +524,8 @@ export default function ChallengePage() {
         });
       });
     }
+
+    if (requestId !== speechRequestRef.current) return;
 
     const voiceLanguage = {
       hi: "hi-IN",
@@ -545,19 +554,19 @@ export default function ChallengePage() {
     );
     utterance.lang = voiceLanguage;
     utterance.voice = matchingVoice;
+    const clearUtterance = () => {
+      if (utteranceRef.current === utterance) utteranceRef.current = null;
+    };
+    utterance.onend = clearUtterance;
     utterance.onerror = () => {
+      clearUtterance();
+      if (requestId !== speechRequestRef.current) return;
       setSpeechError("The selected speech voice could not play this word.");
     };
+    utteranceRef.current = utterance;
     synthesis.speak(utterance);
   }
 
-  console.table(
-  window.speechSynthesis.getVoices().map((voice) => ({
-    name: voice.name,
-    language: voice.lang,
-    default: voice.default,
-  })),
-);
   const formattedDuration = `${String(
     Math.floor(seconds / 60)
   ).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
@@ -627,7 +636,7 @@ export default function ChallengePage() {
         )}
 
         <section className="mt-6 rounded-[2rem] bg-forest p-5 text-white sm:p-7">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm font-bold text-white/80">
               Your required words
             </span>
@@ -672,6 +681,7 @@ export default function ChallengePage() {
             id="challenge-language"
             value={language}
             onChange={changeLanguage}
+            disabled={requestingMic || recording || submitting}
           />
 
           {/* Live attempts and completion state */}

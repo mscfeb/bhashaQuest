@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import {
   Flame,
   Sparkles,
@@ -35,6 +35,7 @@ export default function ResultsPage() {
 
   const resultState = location.state;
   const result = resultState?.result;
+  const hasResult = Boolean(result);
   const evaluation = normalizeSubmission(result);
 
   const challenge = resultState?.challenge;
@@ -43,6 +44,7 @@ export default function ResultsPage() {
   const userId = getDatabaseUserId();
 
   useEffect(() => {
+    if (!hasResult) return;
     let cancelled = false;
 
     async function loadProgress() {
@@ -79,7 +81,7 @@ export default function ResultsPage() {
     return () => {
       cancelled = true;
     };
-  }, [userId, refreshKey]);
+  }, [hasResult, userId, refreshKey]);
 
   if (!result) {
     return (

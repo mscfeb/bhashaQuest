@@ -1,10 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   Flame,
   Star,
-  Trophy,
   Zap,
-  Check,
   Sparkles,
   ArrowRight,
   RefreshCw,
@@ -18,6 +16,7 @@ import {
   getTodayProgress,
 } from "../services/api";
 import { getDatabaseUserId, getStoredUserProfile } from "../services/auth";
+import { usePageRequest } from "../hooks/usePageRequest";
 import {
   getChallengeWords,
   normalizeProgress,
@@ -26,24 +25,10 @@ import {
 
 export default function DashboardPage() {
   const [language, setLanguage] = useState("hi");
-  const [challenge, setChallenge] = useState(null);
-  const [progress, setProgress] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
   const user = getStoredUserProfile() ?? {};
   const userId = getDatabaseUserId(user);
-  const requestIdRef = useRef(0);
-  const mountedRef = useRef(false);
 
-  const loadDashboard = useCallback(async ({ force = false } = {}) => {
-    const requestId = ++requestIdRef.current;
-    const isCurrentRequest = () =>
-      mountedRef.current && requestIdRef.current === requestId;
-
-    setLoading(true);
-    setError("");
-
+  const loadDashboard = useCallback(async ({ force }) => {
     const [challengeResult, progressResult] = await Promise.allSettled([
       Promise.resolve().then(() => getTodayChallenge(language, { force })),
       userId
@@ -51,45 +36,26 @@ export default function DashboardPage() {
         : Promise.reject(new Error("No authenticated database user ID was found.")),
     ]);
 
-    if (!isCurrentRequest()) return;
-
-    const errors = [];
-    if (challengeResult.status === "fulfilled") {
-      setChallenge(challengeResult.value);
-    } else {
-      setChallenge(null);
-      errors.push(
-        challengeResult.reason?.message || "Unable to load today's challenge.",
-      );
-    }
-
-    if (progressResult.status === "fulfilled") {
-      setProgress(normalizeProgress(progressResult.value));
-    } else {
-      setProgress(normalizeProgress(null));
-      errors.push(
-        progressResult.reason?.message || "Unable to load your progress.",
-      );
-    }
-
-    setError(errors.join(" "));
-    setLoading(false);
+    return {
+      challenge: challengeResult.status === "fulfilled" ? challengeResult.value : null,
+      progress: progressResult.status === "fulfilled" ? progressResult.value : null,
+      errors: [
+        challengeResult.status === "rejected" &&
+          (challengeResult.reason?.message || "Unable to load today's challenge."),
+        progressResult.status === "rejected" &&
+          (progressResult.reason?.message || "Unable to load your progress."),
+      ].filter(Boolean).join(" "),
+    };
   }, [language, userId]);
 
-  useEffect(() => {
-    mountedRef.current = true;
-    loadDashboard();
-    return () => {
-      mountedRef.current = false;
-      requestIdRef.current += 1;
-    };
-  }, [loadDashboard]);
-
+  const { data, loading, error: requestError, reload } = usePageRequest(loadDashboard);
+  const challenge = data?.challenge;
+  const error = requestError || (!loading && data?.errors);
   const words = getChallengeWords(challenge).map((word) =>
     normalizeWord(word, language),
   );
 
-  const stats = progress ?? normalizeProgress(null);
+  const stats = normalizeProgress(data?.progress);
   const challengeTitle =
     challenge?.topic ?? challenge?.title ?? "Your daily quest";
 
@@ -122,7 +88,7 @@ export default function DashboardPage() {
           <p className="mt-1">{error}</p>
           <Button
             className="mt-3"
-            onClick={() => loadDashboard({ force: true })}
+            onClick={reload}
           >
             Retry
           </Button>
@@ -143,34 +109,13 @@ export default function DashboardPage() {
               You're building a great habit!
             </p>
           </div>
-          <div className="grid size-16 place-items-center rounded-3xl bg-white/10">
+          <div className="grid size-14 shrink-0 place-items-center rounded-3xl bg-white/10 sm:size-16">
             <Flame size={39} className="text-gold" />
           </div>
         </div>
-        {/* <div className="mt-6 grid grid-cols-7 gap-1.5">
-          {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => {
-            const active = index < Math.min(Number(stats.streak) || 0, 7);
-            return (
-              <div key={`${day}-${index}`} className="text-center">
-                <div
-                  className={`mx-auto grid size-9 place-items-center rounded-full ${active ? "bg-gold text-[#3A3019]" : "bg-white/10 text-white/60"}`}
-                >
-                  {active ? (
-                    <Check size={17} strokeWidth={3} />
-                  ) : (
-                    <span className="text-xs">{day}</span>
-                  )}
-                </div>
-                <p className="mt-2 text-[10px] font-bold text-white/65">
-                  {day}
-                </p>
-              </div>
-            );
-          })}
-        </div> */}
       </section>
 
-      <section className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <section className="mt-4 grid grid-cols-2 gap-3">
         <StatCard
           icon={<Zap size={21} />}
           label="Total XP"
@@ -178,22 +123,13 @@ export default function DashboardPage() {
           detail="Keep collecting!"
           color="bg-[#FFF0C8] text-[#A56B0A]"
         />
-        {/* <StatCard
-          icon={<Trophy size={21} />}
-          label="Challenges won"
-          value={stats.challengesWon}
-          detail="You're on a roll"
-        /> */}
         <StatCard
-            icon={<Star size={21} />}
-            label="Best score"
-            value={`${stats.bestScore}/10`}
-            detail="Your personal best"
-            color="bg-peach text-[#8A5946]"
-          />
-        {/* <div className="col-span-2 sm:col-span-1">
-          
-        </div> */}
+          icon={<Star size={21} />}
+          label="Best score"
+          value={`${stats.bestScore}/10`}
+          detail="Your personal best"
+          color="bg-peach text-[#8A5946]"
+        />
       </section>
 
       <section className="mt-8">
@@ -250,8 +186,8 @@ export default function DashboardPage() {
           </div>
           <Button
             to={`/challenge?language=${language}`}
-            className={`mt-5 w-full `}
-            disabled={loading || stats.completed || !challenge?.id}
+            className="mt-5 w-full"
+            disabled={loading || stats.completed || !(challenge?.id ?? challenge?.challengeId)}
           >
             Start today's quest <ArrowRight size={18} />
           </Button>

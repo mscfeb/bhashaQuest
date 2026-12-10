@@ -1,4 +1,4 @@
-import { languages } from "../components/challenge/LanguageSelect";
+import { languages } from "../data/languages";
 
 const first = (...values) => values.find((value) => value !== undefined && value !== null && value !== "");
 
@@ -7,26 +7,6 @@ export function getChallengeWords(challenge) {
   return Array.isArray(words) ? words : [];
 }
 
-function findTranslation(word, language) {
-  const translations = word?.translations ?? word?.translation ?? word?.localized ?? word?.localizations;
-
-  if (Array.isArray(translations)) {
-    return translations.find((item) =>
-      [item.language, item.language_code, item.code, item.locale].some(
-        (code) => String(code ?? "").toLowerCase() === language.toLowerCase()
-      )
-    );
-  }
-
-  if (translations && typeof translations === "object") {
-    return translations[language] ?? translations[language.toUpperCase()];
-  }
-
-  return null;
-}
-
-
-  
 export function normalizeWord(word, selectedLanguage = "en") {
   if (!word || typeof word !== "object") {
     return {
@@ -137,7 +117,7 @@ export function normalizeSubmission(result) {
     passed: Boolean(first(data.passed, data.is_passed, data.success, false)),
     xpAwarded: Number(first(data.xp_awarded, data.xpAwarded, data.earned_xp, data.xp_earned, data.xpEarned, 0)),
     feedback: String(first(data.feedback, data.overall_feedback, data.message, data.explanation, "Your recording has been evaluated.")),
-    transcript: String(first(data.transcript, data.transcription, data.recognized_text, data.language)),
+    transcript: String(first(data.transcript, data.transcription, data.recognized_text) ?? ""),
     attemptsRemaining: first(data.attempts_remaining, data.attemptsRemaining, null),
     submissionId: first(data.id, data.submission_id, data.submissionId, null),
     bestScore: first(data.best_score, data.bestScore, null),

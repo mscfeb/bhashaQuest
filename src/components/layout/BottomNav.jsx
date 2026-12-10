@@ -10,15 +10,17 @@ const items = [
 
 export default function BottomNav() {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-stone-200 bg-white/95 px-2 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+    <nav
+      aria-label="Primary navigation"
+      className="app-gutters border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]"
+    >
       <div className="mx-auto flex max-w-xl justify-around">
         {items.map(({ to, label, Icon }) => (
           <NavLink
             key={to}
             to={to}
-            end={to === "/"}
             className={({ isActive }) =>
-              `flex min-w-0 flex-1 flex-col items-center gap-1 py-3 text-xs font-medium ${
+              `flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl py-2 text-xs font-medium focus-visible:outline-offset-[-3px] sm:py-3 ${
                 isActive
                   ? "text-emerald-700"
                   : "text-stone-500 hover:text-stone-800"
